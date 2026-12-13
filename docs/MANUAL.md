@@ -798,9 +798,11 @@ tbprism --steps remove_sample --sample-ids TB1234
 tbprism --steps remove_sample --sample-ids TB1234,TB1235   # several samples
 ```
 
-**What it removes:** the samples' rows in the resistance archive, the
-comparative-analysis sample lists and files, the cluster tables, the
-taxonomy summary and the sample-mutation table.
+**What it removes:** the samples' resistance reports and tables in
+`master_dir/Resistance/`, including their dated backups; their
+comparative-analysis files; and their rows in the comparative-analysis
+sample list, the cluster tables, the taxonomy summary and the
+sample-mutation table.
 
 **What it keeps:**
 
@@ -809,7 +811,14 @@ taxonomy summary and the sample-mutation table.
   matter for other samples.
 - The sample index (`Sample_directory/sample_directory.tsv`): each sample
   keeps its row, with its `removed` column set to `removed`, so there is a
-  record that it once existed.
+  record that it once existed. Running the sample again from the same
+  project directory, whether all steps or only some that write to
+  `master_dir`, clears the mark.
+- History: the dated backups of the shared tables (for example
+  `Taxa_summary_all_<date>.tsv` and `Clusters/groups_<date>.tab`) and the
+  output files of earlier clustering runs (the `Groups/` folders under
+  `Comparative_analysis/`) still name the samples. If a sample's name must
+  disappear altogether, delete or edit those by hand.
 
 **It always asks first.** Before changing anything it lists every file
 that would be deleted and how many rows each table would lose, and waits

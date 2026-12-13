@@ -204,6 +204,7 @@ step_add_2_comparative_analysis = function(config, draft_table, pipeline_dir, pr
   sampleIDall = sampleIDall[!sampleIDall$ID %in% eligible_metadata$ID, ]
   sampleIDall = rbind(sampleIDall, eligible_metadata[1:2])
   io_write_tsv(df = sampleIDall, filename = sampleidall_file, col.names = F)
+  mark_sample_restored(eligible_metadata$ID, project_dir, config)
 
   logger::log_info("\n")
   return(invisible())

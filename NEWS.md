@@ -1,5 +1,13 @@
 # tbprism (development version)
 
+* A sample that was removed and is then run again from the same project
+  directory is no longer left marked `removed` in
+  `Sample_directory/sample_directory.tsv`.
+
+* `remove_sample` now also deletes the dated backups of each removed
+  sample's resistance report and table in `master_dir/Resistance/`; only the
+  current files were deleted before.
+
 * When a question has a fallback answer (`mtb_include_policy`,
   `comparative_analysis_include_policy`, `already_in_ca` set to `ask_user`)
   and nobody answers, the log now shows one warning saying what the run does

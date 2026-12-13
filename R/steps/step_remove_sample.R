@@ -1,9 +1,9 @@
 #' Remove a sample from the shared, cross-run records
 #'
 #' An optional step, not part of the standard [run_pipeline()] sequence.
-#' Completely removes one or more samples from every file/table that
-#' combines information across multiple projects: the resistance report
-#' archive, the comparative-analysis sample lists and per-draft-level
+#' Removes one or more samples from the files and tables that combine
+#' information across multiple projects: the resistance report archive
+#' (including the dated backups of the samples' own reports and tables), the comparative-analysis sample lists and per-draft-level
 #' files, the cluster tables, the cross-run taxonomy summary, and the
 #' sample-mutation table.
 #'
@@ -12,7 +12,11 @@
 #' (`local.vcf`/`local_catalog.tab`) are never touched either, since a
 #' mutation this sample contributed may still be relevant to other samples.
 #' The permanent sample index (`sample_directory.tsv`) keeps its row for
-#' this sample forever, but its `removed` column is set to `"removed"`.
+#' this sample forever, but its `removed` column is set to `"removed"`
+#' (cleared again if the sample is later re-run from the same project).
+#'
+#' Not cleaned: the dated backups of the shared tables, and the output files
+#' of earlier clustering runs, both of which still name the sample.
 #'
 #' Before touching anything, this builds a complete list of exactly what
 #' would be deleted or edited and asks for explicit confirmation.

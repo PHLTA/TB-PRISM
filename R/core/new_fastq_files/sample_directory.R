@@ -11,7 +11,9 @@
 #' because it is shared across every project's run, like the other
 #' cross-run tables in `master_dir`. Re-running this for the same project
 #' doesn't create duplicate rows: only `(ID, project_dir)` combinations not
-#' already present are appended.
+#' already present are appended. A sample that had been removed and is
+#' registered again from the same project loses its `"removed"` mark (see
+#' [mark_sample_restored()]).
 #'
 #' @param metadata A data.frame with columns `ID` and `LibNumber`, the
 #'   samples to register.
@@ -53,6 +55,9 @@ record_sample_directory = function(metadata, project_dir, config) {
       io_write_tsv(new_entries, filename = index_file, append = FALSE)
     }
   })
+
+  # After the lock above is released: it takes the same lock itself.
+  mark_sample_restored(metadata$ID, project_dir, config)
 }
 
 #' Mark given sample IDs as removed in the permanent sample location index
@@ -93,6 +98,45 @@ mark_sample_removed = function(sample_ids, config) {
     existing$removed[is.na(existing$removed)] = ""
     existing$removed[existing$ID %in% sample_ids] = "removed"
     io_write_tsv(existing, filename = index_file, append = FALSE)
+  })
+  invisible(NULL)
+}
+
+#' Clear the "removed" mark of samples that are back in the shared records
+#'
+#' Called when a project's run puts samples (back) into `master_dir`: when
+#' it registers them, and when a later step writes their results to a shared
+#' table or directory, so that re-running only some steps after a removal
+#' also clears the mark. Only the rows of this project are changed: the same
+#' sample ID removed from another project stays marked.
+#'
+#' @param sample_ids Character vector of sample IDs.
+#' @param project_dir Path to the project directory they came from.
+#' @param config Named list of pipeline configuration (see
+#'   [load_config()]).
+#' @return `NULL`, invisibly. Does nothing if the index file doesn't exist
+#'   or none of these samples is marked as removed for this project.
+#' @noRd
+mark_sample_restored = function(sample_ids, project_dir, config) {
+  index_file = file.path(config$dirs$master_dir, config$dirs$all$sample_directory,
+                         config$filenames$sample_directory)
+  if (!file.exists(index_file)) return(invisible(NULL))
+  index_file = normalizePath(index_file)
+  project_dir = normalizePath(project_dir)
+
+  io_with_lock(index_file, function() {
+    existing = io_read_table(index_file)
+    if (!"removed" %in% names(existing)) return(invisible(NULL))
+    back = existing$ID %in% sample_ids & existing$project_dir == project_dir &
+      existing$removed %in% "removed"
+    if (any(back)) {
+      # Blank values read back as NA - see mark_sample_removed().
+      existing$removed[is.na(existing$removed)] = ""
+      existing$removed[back] = ""
+      io_write_tsv(existing, filename = index_file, append = FALSE)
+      logger::log_info(paste("No longer marked as removed in the sample index:",
+                             paste(existing$ID[back], collapse = ", ")))
+    }
   })
   invisible(NULL)
 }
