@@ -79,11 +79,6 @@ step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir,
   }
 
   if (!use_drafts) {
-    project_name = paste("mst", Sys.Date(), sep = "_") 
-    while (file.exists())
-    
-    
-    
     write_mst_outputs(sample_id = sample_id, draft_row = fg_row,
                       mtbseq_steps = mtbseq_steps, output_dir = output_dir,
                       project_name = set_project_name(draft_dir = fg_row$dir), 
@@ -137,7 +132,7 @@ write_mst_outputs = function(sample_id, draft_row, mtbseq_steps, output_dir,
   mat = get_dist_matrix(sample_id = sample_id,
                         draftdir = draft_row$dir,
                         ref = draft_row$reference_name,
-                        project_name = project_name(draft_row$dir),
+                        project_name = set_project_name(draft_row$dir),
                         window = draft_row$window,
                         maxdist = draft_row$maxdist,
                         output_steps = mtbseq_steps[mtbseq_steps$comperative_analysis == "output", ],
