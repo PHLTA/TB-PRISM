@@ -51,3 +51,38 @@ test_that("a removal plan includes the sample's report and table backups, even w
   expect_setequal(basename(plan$files_to_delete), left)
   expect_false(plan_is_empty(plan))
 })
+
+restore_test_setup = function(envir = parent.frame()) {
+  master = withr::local_tempdir(.local_envir = envir)
+  projects = file.path(master, c("run_a", "run_b"))
+  lapply(projects, dir.create)
+  config = list(dirs = list(master_dir = master,
+                            all = list(sample_directory = "Sample_directory")),
+                filenames = list(sample_directory = "sample_directory.tsv"))
+  metadata = data.frame(ID = c("S1", "S2"), LibNumber = c("L1", "L2"))
+  for (p in projects) record_sample_directory(metadata, p, config)
+  mark_sample_removed(c("S1", "S2"), config)
+  read = function() {
+    x = io_read_table(file.path(master, "Sample_directory", "sample_directory.tsv"))
+    x$removed[is.na(x$removed)] = ""
+    setNames(x$removed, paste(x$ID, basename(x$project_dir)))
+  }
+  list(config = config, projects = projects, read = read)
+}
+
+test_that("registering a removed sample again from the same project clears only that project's mark", {
+  t = restore_test_setup()
+  record_sample_directory(data.frame(ID = "S1", LibNumber = "L1"), t$projects[1], t$config)
+
+  expect_equal(t$read(), c("S1 run_a" = "", "S2 run_a" = "removed",
+                           "S1 run_b" = "removed", "S2 run_b" = "removed"))
+})
+
+test_that("mark_sample_restored leaves other samples and projects alone", {
+  t = restore_test_setup()
+  mark_sample_restored("S2", t$projects[2], t$config)
+  mark_sample_restored("S9", t$projects[1], t$config)
+
+  expect_equal(t$read(), c("S1 run_a" = "removed", "S2 run_a" = "removed",
+                           "S1 run_b" = "removed", "S2 run_b" = ""))
+})

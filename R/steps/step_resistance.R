@@ -178,6 +178,7 @@ step_resistance <- function(config,
   # 16. Writing the report to a directory with results for all samples so far
   write_master_resistance_reports(ids, resistance, all_res_dir, config,
                                   druglist, pipeline_dir)
+  mark_sample_restored(ids, project_dir, config)
 
   return(invisible())
 }

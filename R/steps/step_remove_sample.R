@@ -12,7 +12,8 @@
 #' (`local.vcf`/`local_catalog.tab`) are never touched either, since a
 #' mutation this sample contributed may still be relevant to other samples.
 #' The permanent sample index (`sample_directory.tsv`) keeps its row for
-#' this sample forever, but its `removed` column is set to `"removed"`.
+#' this sample forever, but its `removed` column is set to `"removed"`
+#' (cleared again if the sample is later re-run from the same project).
 #'
 #' Not cleaned: the dated backups of the shared tables, and the output files
 #' of earlier clustering runs, both of which still name the sample.

@@ -811,7 +811,9 @@ sample-mutation table.
   matter for other samples.
 - The sample index (`Sample_directory/sample_directory.tsv`): each sample
   keeps its row, with its `removed` column set to `removed`, so there is a
-  record that it once existed.
+  record that it once existed. Running the sample again from the same
+  project directory, whether all steps or only some that write to
+  `master_dir`, clears the mark.
 - History: the dated backups of the shared tables (for example
   `Taxa_summary_all_<date>.tsv` and `Clusters/groups_<date>.tab`) and the
   output files of earlier clustering runs (the `Groups/` folders under

@@ -1,5 +1,9 @@
 # tbprism (development version)
 
+* A sample that was removed and is then run again from the same project
+  directory is no longer left marked `removed` in
+  `Sample_directory/sample_directory.tsv`.
+
 * `remove_sample` now also deletes the dated backups of each removed
   sample's resistance report and table in `master_dir/Resistance/`; only the
   current files were deleted before.

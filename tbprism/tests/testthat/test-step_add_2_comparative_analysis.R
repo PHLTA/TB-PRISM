@@ -92,3 +92,19 @@ test_that("step_add_2_comparative_analysis still records already-present samples
   recorded = io_read_table(sampleidall_file, header = FALSE)
   expect_equal(sort(recorded$V1), sort(ids))
 })
+
+test_that("adding a removed sample to comparative analysis again clears its removed mark", {
+  config = test_helper_config()
+  pipeline_dir = system.file(package = "tbprism")
+  draft_table = io_read_table(file.path(pipeline_dir, "dependencies", "draft_table.tsv"))
+  project_dir = withr::local_tempdir()
+  ids = test_helper_preexisting_project(config, project_dir)
+  record_sample_directory(data.frame(ID = ids, LibNumber = "L1"), project_dir, config)
+  mark_sample_removed(ids, config)
+
+  step_add_2_comparative_analysis(config, draft_table, pipeline_dir, project_dir)
+
+  index = io_read_table(file.path(config$dirs$master_dir, config$dirs$all$sample_directory,
+                                  config$filenames$sample_directory))
+  expect_true(all(index$removed %in% c("", NA)))
+})

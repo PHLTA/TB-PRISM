@@ -202,6 +202,7 @@ step_read_taxonomy <- function(config,
                     filename = kraken_all_file,
                     max_backups = config$parameters$max_backups)
   })
+  mark_sample_restored(kraken_summary$SampleID, project_dir, config)
   logger::log_info("\n")
   return(invisible(NULL))
 }
