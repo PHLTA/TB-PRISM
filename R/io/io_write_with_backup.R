@@ -58,6 +58,25 @@ io_write_with_backup = function(write_fn, filename,
   invisible(filename)
 }
 
+#' Find the dated backups [io_write_with_backup()] has made of a file
+#'
+#' Matches exactly the names it gives them: `<stem>_<date>_<zone>.<ext>`,
+#' or `<stem>_<date>_<time>_<zone>.<ext>` for a second backup on one day.
+#' The file itself need not exist any more.
+#'
+#' @param filename Path of the file whose backups are wanted.
+#' @return Character vector of backup paths, empty if there are none.
+#' @noRd
+io_find_backups = function(filename) {
+  prefix = paste0(tools::file_path_sans_ext(basename(filename)), "_")
+  suffix = paste0(".", tools::file_ext(filename))
+  names = list.files(dirname(filename))
+  names = names[startsWith(names, prefix) & endsWith(names, suffix)]
+  middle = substr(names, nchar(prefix) + 1, nchar(names) - nchar(suffix))
+  is_date = grepl("^\\d{4}-\\d{2}-\\d{2}(_\\d{2}-\\d{2}-\\d{2})?_[^_]+$", middle)
+  file.path(dirname(filename), names[is_date])
+}
+
 #' Remove old backups of `filename` once they exceed a size or count limit
 #'
 #' Finds files in `dirname(filename)` whose name matches this file's own

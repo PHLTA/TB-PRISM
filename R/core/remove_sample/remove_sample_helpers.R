@@ -104,7 +104,8 @@ remove_sample_rows = function(file, ids, id_column = NULL) {
 #' would be deleted, and every shared table that would have rows removed
 #' from it (as file/id_column pairs - counts are computed later, from the
 #' same [rows_to_keep()] used for the actual removal). Touches nothing.
-#' Covers: the sample's resistance-report archive files; per-draft-level
+#' Covers: the sample's resistance report and table in the archive, and
+#' their dated backups; per-draft-level
 #' Position_Tables/Called files (looked up via each sample's library
 #' number, since those files are named `<id>_<lib>...`); each draft
 #' level's 0-SNP cluster table; and the cross-run taxa summary,
@@ -124,12 +125,15 @@ find_sample_removal_targets = function(sample_ids, config) {
   files_to_delete = character()
   
   master_dir = config$dirs$master_dir
-  # The sample's report in the cross-run resistance archive.
+  # The sample's report and table in the cross-run resistance archive, with
+  # their dated backups: each backup is a whole copy of that one sample's
+  # result.
   res_dir = file.path(master_dir, config$dirs$all$resistance)
   for (id in sample_ids) {
     f = file.path(res_dir, sub("ID", id, c(config$filenames$resistance,
                                            config$filenames$resistance_table)))
-    files_to_delete = c(files_to_delete, f[file.exists(f)])
+    backups = unlist(lapply(f, io_find_backups))
+    files_to_delete = c(files_to_delete, f[file.exists(f)], backups)
   }
 
   ca_dir = file.path(master_dir, config$dirs$all$comperative_analysis$topdir)
