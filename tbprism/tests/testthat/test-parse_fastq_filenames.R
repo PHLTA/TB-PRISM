@@ -31,3 +31,16 @@ test_that("lib-number detection doesn't depend on the ID and lib regex text matc
 
   expect_equal(result$LibNumber, c("L1", "L1"))
 })
+
+test_that("get_sample_info maps R1/R2 paths by read number, not input order", {
+  # Regression test: pivot_wider() orders columns by first appearance, and
+  # the columns were then renamed positionally, so input listing R2 before
+  # R1 swapped R1_original_path and R2_original_path.
+  files = c("/raw/S1_L1_R2.fq.gz", "/raw/S1_L1_R1.fq.gz",
+            "/raw/S2_L2_R1.fq.gz", "/raw/S2_L2_R2.fq.gz")
+  result = get_sample_info(files, patterns)
+
+  expect_equal(names(result), c("ID", "LibNumber", "R1_original_path", "R2_original_path"))
+  expect_equal(result$R1_original_path, c("/raw/S1_L1_R1.fq.gz", "/raw/S2_L2_R1.fq.gz"))
+  expect_equal(result$R2_original_path, c("/raw/S1_L1_R2.fq.gz", "/raw/S2_L2_R2.fq.gz"))
+})
