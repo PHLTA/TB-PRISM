@@ -198,6 +198,21 @@ RUN Rscript -e ' \
     draft_table = tbprism:::io_read_table(file.path(Sys.getenv("TB_PRISM_DIR"), "dependencies", "draft_table.tsv")); \
     for (r in draft_table$reference_name) tbprism:::io_ensure_mtbseq_ref(r, pipeline_dir = Sys.getenv("TB_PRISM_DIR"))'
 
+# Provenance for reports. .dockerignore excludes .git, so git_version()/
+# git_tag() can't run `git log` in the image - they read this file instead
+# (see R/io/io_git_info.R). The values come in as build args, filled in by
+# scripts/docker_build.sh (and the docker-build CI workflow); a plain
+# `docker build .` leaves them empty and reports say "commit unknown".
+# Declared this late so a new commit only invalidates this one small layer
+# (COPY . above already changes on every commit anyway).
+ARG TBPRISM_GIT_COMMIT=""
+ARG TBPRISM_GIT_AUTHOR=""
+ARG TBPRISM_GIT_DATE=""
+ARG TBPRISM_GIT_TAGS=""
+RUN printf 'commit: %s\nauthor: %s\ndate: %s\ntags: %s\n' \
+        "$TBPRISM_GIT_COMMIT" "$TBPRISM_GIT_AUTHOR" "$TBPRISM_GIT_DATE" "$TBPRISM_GIT_TAGS" \
+        > ${TB_PRISM_DIR}/git_info.dcf
+
 # master_dir (the persistent, cross-run data store: reference genome,
 # resistance catalogs, comparative-analysis pool) and each run's
 # project_dir are real, growing data - never baked into the image. Mount

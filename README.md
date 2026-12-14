@@ -176,8 +176,10 @@ about 8 GB of disk space for the image, and the Kraken2 database
 ```bash
 git clone https://github.com/Mor-Rubinsteinn/TB-PRISM.git
 cd TB-PRISM
-docker build -t tbprism:dev .
+scripts/docker_build.sh tbprism:dev
 ```
+
+`scripts/docker_build.sh` runs `docker build` and records the current git commit in the image, so reports show which TB-PRISM version made them. A plain `docker build -t tbprism:dev .` also works, but its reports say "commit unknown".
 
 **2. Check it works:**
 

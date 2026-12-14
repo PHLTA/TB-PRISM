@@ -11,6 +11,10 @@
 #' in one `tryCatch` so any of those failure modes degrades gracefully
 #' instead of raising an error.
 #'
+#' Without a `.git` (the Docker image, whose `.dockerignore` excludes it),
+#' the commit/author/date are read instead from `gitdir/git_info.dcf`,
+#' written at image build time (see [read_baked_git_info()]).
+#'
 #' @param gitdir Path to the repository's working directory (its `.git`
 #'   subdirectory is used as `--git-dir`).
 #' @return Character vector of the commit/author/date lines from the latest
@@ -25,7 +29,14 @@ git_version = function(gitdir) {
   # fail (confirmed directly: this is exactly what produced a real,
   # user-visible "running command '...' had status 128" warning on every
   # Docker run).
-  if (!dir.exists(file.path(gitdir, ".git"))) return(fallback)
+  if (!dir.exists(file.path(gitdir, ".git"))) {
+    baked = read_baked_git_info(gitdir)
+    if (is.null(baked) || baked[["commit"]] == "") return(fallback)
+    return(c(paste("commit", baked[["commit"]]),
+             paste("Author:", baked[["author"]]),
+             # Same shape as `git log`'s own Date line, offset stripped as below
+             paste0("Date:   ", sub(" [+-][0-9]{4}$", "", baked[["date"]]))))
+  }
 
   cmd = paste0("git --git-dir=", shQuote(paste0(gitdir, "/.git")), " log")
   # Wrapping the whole parse, not just the system() call, in one tryCatch:
@@ -63,10 +74,41 @@ git_tag = function(gitdir) {
   # .dockerignore deliberately excludes .git from), and system() failing
   # raises a warning rather than an error, so tryCatch's error handler
   # alone wouldn't catch it.
-  if (!dir.exists(file.path(gitdir, ".git"))) return(NULL)
+  if (!dir.exists(file.path(gitdir, ".git"))) {
+    baked = read_baked_git_info(gitdir)
+    if (is.null(baked)) return(NULL)
+    tags = strsplit(trimws(baked[["tags"]]), "\\s+")[[1]]
+    if (length(tags) == 0) return(NULL)
+    return(tags)
+  }
   cmd = paste0("git --git-dir=", shQuote(paste0(gitdir, "/.git")), " tag")
   tag = tryCatch(suppressWarnings(system(cmd, intern = T)),
                  error = function(e) NULL)
   return(tag)
+}
+
+#' Read the git info baked into the Docker image at build time
+#'
+#' The Dockerfile writes `git_info.dcf` (fields `commit`, `author`, `date`,
+#' `tags`) into the pipeline directory from build args, which
+#' `scripts/docker_build.sh` and the docker-build CI workflow fill in from
+#' the checkout. A plain `docker build .` leaves the fields empty.
+#'
+#' @param gitdir The pipeline directory (e.g. `/opt/tbprism` in the image).
+#' @return A named character vector with all four fields (missing ones as
+#'   `""`), or `NULL` if the file doesn't exist or can't be read.
+#' @noRd
+read_baked_git_info = function(gitdir) {
+  infofile = file.path(gitdir, "git_info.dcf")
+  if (!file.exists(infofile)) return(NULL)
+  info = tryCatch(suppressWarnings(read.dcf(infofile, all = TRUE)),
+                  error = function(e) NULL)
+  if (is.null(info) || nrow(info) == 0) return(NULL)
+  fields = c("commit", "author", "date", "tags")
+  out = vapply(fields, function(f) {
+    v = if (f %in% names(info)) as.character(info[[f]][1]) else ""
+    if (is.na(v)) "" else trimws(v)
+  }, character(1))
+  out
 }
 
