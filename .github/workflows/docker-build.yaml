@@ -63,6 +63,15 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      # Same build args scripts/docker_build.sh passes locally: .git isn't
+      # in the image, so this is how reports learn which commit built it.
+      - name: Collect git info
+        id: gitinfo
+        run: |
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "author=$(git log -1 --format=%an)" >> "$GITHUB_OUTPUT"
+          echo "date=$(git log -1 --format=%ad)" >> "$GITHUB_OUTPUT"
+
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -70,6 +79,10 @@ jobs:
           tags: tbprism:ci
           load: true
           push: false
+          build-args: |
+            TBPRISM_GIT_COMMIT=${{ steps.gitinfo.outputs.commit }}
+            TBPRISM_GIT_AUTHOR=${{ steps.gitinfo.outputs.author }}
+            TBPRISM_GIT_DATE=${{ steps.gitinfo.outputs.date }}
           # Layer caching via the GitHub Actions cache backend - persists
           # across workflow runs (unlike a fresh runner's local Docker
           # cache, which starts empty every time). The Dockerfile
