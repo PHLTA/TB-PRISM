@@ -43,6 +43,49 @@ for:
 
 See [Examples](#examples) for how to run each of these.
 
+### Which variants the resistance step reports
+
+The resistance step calls variants only in the resistance regions (the
+regions in the BED file under `dependencies/resistance_catalog/`, plus 50 bp
+upstream of each). Calling uses freebayes with its default settings, then
+`bcftools filter` (see the `calling` and `snp_filter` rules in
+`snakefiles/Snakefile`). A variant is reported when all of these hold:
+
+| Criterion | Where it is applied |
+|---|---|
+| At least 6 reads support the alternate allele (`AO > 5`) | `bcftools filter` |
+| At least 2 of those reads are on the forward strand and at least 2 on the reverse strand (`SAF > 1`, `SAR > 1`) | `bcftools filter` |
+| Variant quality above 15 (`QUAL > 15`) | `bcftools filter` |
+| The alternate allele is at least 5% of the reads freebayes counts at the position | freebayes default (`--min-alternate-fraction 0.05`) |
+
+- **No minimum total depth.** Freebayes runs with `--min-coverage 0`.
+- **The 5% threshold isn't measured on the frequency in the report.**
+  Freebayes applies it before calling, to decide which positions to
+  evaluate, and counts only the reads it keeps: mapping quality at least 1,
+  duplicate-marked reads excluded, no base-quality minimum. The report's
+  `Freq` is `AO / (RO + AO)` from the final VCF, so a variant near the
+  threshold can show a slightly different value. The other three criteria
+  are applied to the VCF fields directly.
+- **Low-frequency variants often fail on quality.** Freebayes runs with
+  its default diploid model (`--ploidy 2`), so `QUAL > 15` also removes
+  many minority variants well above 5%, especially at modest coverage.
+- **Frequency doesn't change the resistance prediction.** A catalogued
+  resistance mutation that passes these criteria counts toward the
+  prediction whatever its frequency.
+- **Special cases:** rpoB 761152 T>A (Leu449Gln) is dropped when its
+  frequency is below 0.3, as the 2023 WHO catalogue treats it as an
+  Illumina artefact. fbiC Ala855fs is set to frequency 1 when it is above
+  0.05, as reads that seem to lack this repeat-region deletion usually just
+  don't span it.
+- **The sample report lists fewer mutations.** With the default
+  `report_res_mutations` settings (`no_synonymous`), synonymous variants
+  are left out of the sample report. The `Resistance/` report and table
+  always list every variant. See [Settings you can change](#settings-you-can-change).
+
+The cutoffs elsewhere in the configuration, `cutoffs.min_cover` and
+MTBseq's `cf4_cr4_fr75_ph4` filters, apply to comparative analysis and
+cluster detection, not to resistance calling.
+
 ## The master directory (`master_dir`)
 
 TB-PRISM keeps all its data in one directory, `master_dir`. Every
