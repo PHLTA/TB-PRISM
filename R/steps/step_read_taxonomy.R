@@ -86,14 +86,14 @@ step_read_taxonomy <- function(config,
   # time again for each sample.
   if (config$parameters$kraken_db_load == "memory_map" & nrow(metadata1) > 1) {
     message = "Copying kraken database to ram memory"
-    memory_map = io_copy_path_to_ram(config$parameters$kraken_db_path)
-  } else memory_map = FALSE
+    ram_db_path = io_copy_path_to_ram(config$parameters$kraken_db_path)
+  } else ram_db_path = NULL
 
   # Ensuring the RAM-copied kraken database is always removed, even if
   # io_run_kraken2() errors out and aborts the pipeline, so a failed run
   # doesn't leave a multi-GB database stuck in /dev/shm indefinitely.
-  if (memory_map)
-    on.exit(io_rm_from_ram(config$parameters$kraken_db_path), add = TRUE)
+  if (!is.null(ram_db_path))
+    on.exit(io_rm_from_ram(ram_db_path), add = TRUE)
 
   # 6. Run kraken2 on each pair of fastq files
   if (nrow(metadata1) > 0) {
@@ -101,7 +101,7 @@ step_read_taxonomy <- function(config,
                               output_dir = read_taxonomy_dir,
                               kraken_db_path = config$parameters$kraken_db_path,
                               report_pattern = report_pattern,
-                              memory_map = memory_map,
+                              ram_db_path = ram_db_path,
                               nc = config$parameters$nc)
   }
 
