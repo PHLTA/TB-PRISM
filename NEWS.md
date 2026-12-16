@@ -1,5 +1,10 @@
 # tbprism (development version)
 
+* Kraken2 now reads the copy of its database that the run makes in
+  `/dev/shm`. The copy was made but not used: Kraken2 was still given the
+  original path. Each run now has its own copy, so runs that overlap on one
+  machine don't remove each other's.
+
 * A sample that was removed and is then run again from the same project
   directory is no longer left marked `removed` in
   `Sample_directory/sample_directory.tsv`.
