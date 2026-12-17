@@ -167,11 +167,16 @@ get_sample_info = function(filenames, patterns) {
   fq_info = parse_fastq_filenames(filenames, patterns)
   fq_info$LibNumber[fq_info$LibNumber == ""] = "X"
   sample_info = tidyr::pivot_wider(
-    fq_info, 
-    id_cols = c("ID", "LibNumber"), 
+    fq_info,
+    id_cols = c("ID", "LibNumber"),
     names_from = "Read",
+    names_prefix = "R",
     values_from = "file_full"
   )
+  # Select R1/R2 by name, not position: pivot_wider() orders the new
+  # columns by first appearance of each Read value, so input listing an
+  # R2 file before its R1 used to swap the two paths.
+  sample_info = sample_info[, c("ID", "LibNumber", "R1", "R2")]
   names(sample_info) = c("ID", "LibNumber", "R1_original_path", "R2_original_path")
   sample_info
 }
