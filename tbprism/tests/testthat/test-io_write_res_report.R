@@ -8,9 +8,9 @@ test_that("io_write_res_report writes the passed-in catalog version, not a hardc
   td = withr::local_tempdir()
   f = file.path(td, "res_S1.txt")
 
-  # suppressWarnings(): pipeline_dir defaults to "unknown" here, which
-  # run_info()/git_tag() harmlessly (if noisily) fail to find a git repo
-  # for - unrelated to what this test checks
+  # pipeline_dir defaults to "unknown" here, so run_info() finds no
+  # dependencies/version.yml and reports the version as unknown - unrelated
+  # to what this test checks
   suppressWarnings(io_write_res_report(
     resistance = list(RIF = list(summary = "No mutation", mutations = NULL)),
     resistancefile = f, samplename = "S1", druglist = list(RIF = "Rifampicin"),

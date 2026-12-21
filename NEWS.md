@@ -1,5 +1,10 @@
 # tbprism (development version)
 
+* Reports now show the TB-PRISM version and the date of the last pipeline
+  update, instead of a git commit, author and date that always read
+  `unknown` in the Docker image. Both come from `dependencies/version.yml`,
+  which a GitHub workflow rewrites on every merge to main.
+
 * Kraken2 now reads the copy of its database that the run makes in
   `/dev/shm`. The copy was made but not used: Kraken2 was still given the
   original path. Each run now has its own copy, so runs that overlap on one
