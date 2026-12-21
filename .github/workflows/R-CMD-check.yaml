@@ -29,6 +29,11 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # pak maps R 4.6 to Bioconductor 3.23, whose BiocParallel 1.46.0 no
+      # longer compiles against CRAN's BH 1.93. Bioconductor 3.24 (also
+      # R 4.6) has BiocParallel 1.48.1, which supports it. Update this
+      # when moving to a newer Bioconductor release.
+      R_BIOC_VERSION: "3.24"
     steps:
       - uses: actions/checkout@v4
 
@@ -41,12 +46,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: tbprism
-          # BH pinned: BiocParallel 1.46.0 patches Boost 1.87 headers and
-          # fails to compile against BH 1.93.0-1 (CRAN, Dec 2026). Remove
-          # the pin once a BiocParallel release builds with the current BH.
-          extra-packages: |
-            any::rcmdcheck
-            BH@1.87.0-1
+          extra-packages: any::rcmdcheck
           needs: check
 
       - uses: r-lib/actions/check-r-package@v2
