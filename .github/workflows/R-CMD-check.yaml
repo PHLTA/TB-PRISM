@@ -41,7 +41,12 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: tbprism
-          extra-packages: any::rcmdcheck
+          # BH pinned: BiocParallel 1.46.0 patches Boost 1.87 headers and
+          # fails to compile against BH 1.93.0-1 (CRAN, Dec 2026). Remove
+          # the pin once a BiocParallel release builds with the current BH.
+          extra-packages: |
+            any::rcmdcheck
+            BH@1.87.0-1
           needs: check
 
       - uses: r-lib/actions/check-r-package@v2
