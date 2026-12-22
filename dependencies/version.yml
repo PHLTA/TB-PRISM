@@ -1,0 +1,5 @@
+# Written by .github/workflows/version-stamp.yaml on every push to main:
+# version from tbprism/DESCRIPTION, date of the last pipeline update.
+# Shown in report headers. Do not edit by hand.
+version: "0.2.0"
+date: "2026-12-17"

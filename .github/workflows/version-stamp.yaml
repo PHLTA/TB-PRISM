@@ -1,0 +1,53 @@
+# Keeps dependencies/version.yml current: on every push to main (i.e. every
+# merged PR) it writes the package version from tbprism/DESCRIPTION and
+# today's date, and commits the file back if it changed. Report headers read
+# that file, so the Docker image (which has no .git) shows the same version
+# and last-update date as a git checkout.
+#
+# The push below uses GITHUB_TOKEN, which never triggers further workflow
+# runs, so this can't loop.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+name: version-stamp
+
+permissions:
+  contents: write
+
+concurrency:
+  group: version-stamp
+  cancel-in-progress: false
+
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write dependencies/version.yml
+        run: |
+          version=$(sed -n 's/^Version: *//p' tbprism/DESCRIPTION)
+          date=$(TZ=Asia/Jerusalem date +%F)
+          {
+            echo "# Written by .github/workflows/version-stamp.yaml on every push to main:"
+            echo "# version from tbprism/DESCRIPTION, date of the last pipeline update."
+            echo "# Shown in report headers. Do not edit by hand."
+            echo "version: \"$version\""
+            echo "date: \"$date\""
+          } > dependencies/version.yml
+          cat dependencies/version.yml
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- dependencies/version.yml; then
+            echo "version.yml already current"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898579+github-actions[bot]@users.noreply.github.com"
+          git add dependencies/version.yml
+          git commit -m "Update dependencies/version.yml"
+          git pull --rebase origin main
+          git push origin HEAD:main
