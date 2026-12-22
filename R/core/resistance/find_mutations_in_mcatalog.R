@@ -8,6 +8,8 @@
 #' an attempt to match them; any mutation that still can't be matched to
 #' exactly one catalog entry after that causes an error, since resistance
 #' grading downstream depends on every sample mutation having a catalog ID.
+#' The known-artefact rules ([apply_artefact_rules()]) apply to all
+#' mutations, in the catalog or not.
 #'
 #' @param vcfinfo Parsed vcf info data.frame for one sample (e.g. from
 #'   `parse_vcfinfo()`), or `NULL`/zero-row.
@@ -19,7 +21,7 @@
 #'   [correct_vcfinfo()].
 #' @return `vcfinfo` (possibly with some rows corrected/split) with an added
 #'   `ID` column giving each row's matching catalog mutation ID. Returns
-#'   `character()` if `vcfinfo` is `NULL` or empty.
+#'   `character()` if `vcfinfo` is `NULL` or empty, or no mutation is left.
 #' @noRd
 find_mutations_in_mcatalog = function(vcfinfo,
                                       mcatalog,
@@ -39,6 +41,13 @@ find_mutations_in_mcatalog = function(vcfinfo,
                           res_region = res_region, 
                           h37rv)
   vcfinfo = rbind(info1, info2)
+
+  # Also needed here, not only in correct_vcfinfo(): info1 skips that function,
+  # and the mutations these rules are for can be in the catalog (the fbiC
+  # deletion is in the WHO one; 761152 T>A enters the local one once a sample
+  # has it at a high frequency).
+  vcfinfo = apply_artefact_rules(vcfinfo)
+  if (nrow(vcfinfo) == 0) return(character())
 
   # Chekcing that all variants appear in the databases
   sample_signature = get_mutation_signature(vcfinfo)

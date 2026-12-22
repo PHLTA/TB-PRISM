@@ -36,14 +36,14 @@ parse_vcfinfo = function(vcf) {
 
 #' Apply the shared set of corrections to a parsed vcf info table
 #'
-#' Runs, in order: two known-artefact frequency corrections
-#' ([ignore_761152()], [correct_fbiC_Ala855fs_freq()]); splitting
+#' Runs, in order: splitting
 #' multi-allele rows into one row per allele ([split_alleles()]); splitting
 #' missense variants spanning more than one codon into one variant per codon
 #' ([split_consecutives()], applied only to mutations *not* in
 #' `ignore_signature`); a sanity check that post-split coverage/frequency
-#' values are still consistent ([check_cov_freq()]); and de-duplication by
-#' mutation signature.
+#' values are still consistent ([check_cov_freq()]); de-duplication by
+#' mutation signature; and the rules for known sequencing artefacts
+#' ([apply_artefact_rules()]).
 #'
 #' @param vcfinfo A parsed vcf info data.frame (e.g. from
 #'   [parse_vcfinfo()]).
@@ -73,12 +73,6 @@ correct_vcfinfo = function(vcfinfo,
   # into the returned table.
   vcfinfo$.allele_group = seq_len(nrow(vcfinfo))
 
-  # Ignore T 761152 -> A mutation
-  vcfinfo = ignore_761152(vcfinfo)
-
-  # Correct frame shift at the 3' end of fbiC
-  vcfinfo = correct_fbiC_Ala855fs_freq(vcfinfo)
-
   # Splitting lines with multiple alleles into separate lines for each allele
   vcfinfo = split_alleles(vcfinfo)
 
@@ -101,6 +95,11 @@ correct_vcfinfo = function(vcfinfo,
 
   x = get_mutation_signature(vcfinfo)
   vcfinfo = vcfinfo[!duplicated(x), ]
+
+  # Last: the rules match single alleles, so a multi-allele row must be split
+  # first, and the fbiC rule changes COV, which check_cov_freq() would report
+  # as an inconsistency with any other call overlapping the deletion.
+  vcfinfo = apply_artefact_rules(vcfinfo)
   return(vcfinfo)
 }
 

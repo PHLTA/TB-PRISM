@@ -26,7 +26,8 @@ empty_region_table = data.frame(GeneID = character(),
 #' @param h37rv The H37Rv reference genome.
 #' @return A data.frame of one row per mutation with the vcf's original
 #'   columns (minus `ANN`) plus the parsed annotation columns and a
-#'   `variant` column; `NULL` if [parse_vcfinfo()] finds no mutations.
+#'   `variant` column; `NULL` if there are no mutations, or none is left
+#'   after the corrections.
 #' @noRd
 parse_annotated_vcfinfo = function(vcf,
                                    res_region = empty_region_table,
@@ -39,6 +40,9 @@ parse_annotated_vcfinfo = function(vcf,
                             ignore_signature = ignore_signature, 
                             res_region, 
                             h37rv)
+  # The sample's only call can be a dropped artefact; get_annotation() fails
+  # on an empty table
+  if (nrow(vcfinfo) == 0) return(NULL)
   
   # names of the annotation part
   vcftidy = vcfR::vcfR2tidy(vcf, verbose=FALSE)

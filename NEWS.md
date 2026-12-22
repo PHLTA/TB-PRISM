@@ -5,6 +5,15 @@
   `unknown` in the Docker image. Both come from `dependencies/version.yml`,
   which a GitHub workflow rewrites on every merge to main.
 
+* The rules for two known sequencing artefacts now also apply to mutations
+  that are already in the mutation catalog, which used to skip them. The
+  fbiC Ala855fs deletion at 1305494 is in the WHO catalog, so its frequency
+  was never corrected; it is now reported as 1 when above 0.05. A
+  rpoB 761152 T>A call below 0.3 is now dropped even if an earlier sample
+  added this mutation to the local catalog, and also when the site has
+  another allele.
+  A sample whose only call is such a dropped one no longer stops the run.
+
 * Kraken2 now reads the copy of its database that the run makes in
   `/dev/shm`. The copy was made but not used: Kraken2 was still given the
   original path. Each run now has its own copy, so runs that overlap on one

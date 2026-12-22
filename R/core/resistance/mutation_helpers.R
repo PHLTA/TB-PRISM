@@ -330,7 +330,8 @@ ignore_761152 = function(mut_table, freq_cutoff = 0.3) {
   x = mut_table$POS == 761152
   x = x & mut_table$REF == "T"
   x = x & mut_table$ALT == "A"
-  x = x & mut_table$FREQ < freq_cutoff
+  # as.numeric(): FREQ is character in samples with any multi-allele locus
+  x = x & as.numeric(mut_table$FREQ) < freq_cutoff
   return(mut_table[!x, ])
 }
 
@@ -341,9 +342,9 @@ ignore_761152 = function(mut_table, freq_cutoff = 0.3) {
 #' "lack" it are usually reads that simply don't cover the whole repeat
 #' region, not reads genuinely showing the reference allele - i.e. the
 #' *absence* of the deletion in some reads is the artefact, not its
-#' presence. When the reported frequency is above `freq_cutoff` (meaning
-#' most reads do show the deletion), this treats it as effectively fixed:
-#' coverage is recomputed as `COV * FREQ` and frequency is set to `1`.
+#' presence. When the reported frequency is above `freq_cutoff`, this treats
+#' it as effectively fixed: coverage is recomputed as `COV * FREQ` (the reads
+#' that show the deletion) and frequency is set to `1`.
 #'
 #' @param mut_table A mutation table.
 #' @param freq_cutoff Frequency threshold above which the correction is
@@ -354,12 +355,27 @@ ignore_761152 = function(mut_table, freq_cutoff = 0.3) {
 correct_fbiC_Ala855fs_freq = function(mut_table, freq_cutoff = 0.05) {
   mut_table = mut_table_uniform_names(mut_table)
   x = mut_table$POS == 1305494 & nchar(mut_table$REF) == 63 & mut_table$ALT == "C"
-  if (sum(x) >0)
-    if (mut_table$FREQ[x] > freq_cutoff) {
-      mut_table$COV[x] = mut_table$COV[x] * as.numeric(mut_table$FREQ[x])
-      mut_table$FREQ[x] = 1
-    }
+  x = which(x & as.numeric(mut_table$FREQ) > freq_cutoff)
+  if (length(x) > 0) {
+    # round(): a read count, which floating point can leave as 7.000000000000001
+    mut_table$COV[x] = round(mut_table$COV[x] * as.numeric(mut_table$FREQ[x]))
+    mut_table$FREQ[x] = 1
+  }
   return(mut_table)
+}
+
+#' Apply the rules for known sequencing artefacts to a mutation table
+#'
+#' Runs [ignore_761152()] and [correct_fbiC_Ala855fs_freq()]. Needs one
+#' allele per row, so multi-allele rows must be split first. Applying it
+#' twice gives the same result as applying it once.
+#'
+#' @param mut_table A mutation table with one allele per row.
+#' @return `mut_table` with artefact calls dropped or corrected.
+#' @noRd
+apply_artefact_rules = function(mut_table) {
+  mut_table = ignore_761152(mut_table)
+  correct_fbiC_Ala855fs_freq(mut_table)
 }
 
 
