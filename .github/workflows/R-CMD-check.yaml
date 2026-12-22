@@ -29,6 +29,11 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # pak maps R 4.6 to Bioconductor 3.23, whose BiocParallel 1.46.0 no
+      # longer compiles against CRAN's BH 1.93. Bioconductor 3.24 (also
+      # R 4.6) has BiocParallel 1.48.1, which supports it. Update this
+      # when moving to a newer Bioconductor release.
+      R_BIOC_VERSION: "3.24"
     steps:
       - uses: actions/checkout@v4
 
