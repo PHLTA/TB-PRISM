@@ -1,5 +1,9 @@
 # tbprism (development version)
 
+* `remove_sample` now also deletes the comparative-analysis files of samples
+  that aren't in `SampleID_ALL`, and warns about such samples. It needed that
+  list to find the files, so they were left behind without a message.
+
 * Reports now show the TB-PRISM version and the date of the last pipeline
   update, instead of a git commit, author and date that always read
   `unknown` in the Docker image. Both come from `dependencies/version.yml`,

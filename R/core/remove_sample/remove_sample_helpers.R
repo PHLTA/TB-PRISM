@@ -98,6 +98,27 @@ remove_sample_rows = function(file, ids, id_column = NULL) {
   })
 }
 
+#' Find the comparative-analysis files of samples with an unknown library number
+#'
+#' For samples that aren't in `SampleID_ALL`, so [io_find_preexist()] can't be
+#' given their `<id>_<lib>`. The files are named `<id>_<lib>.gatk_position...`,
+#' so the ID has to match everything before the last "_" of the first part of
+#' the name: "S1" doesn't claim the files of "S1b_L1", "S1-seq1_L1" or
+#' "S1_x_L1". Links are found even if their target can't be read.
+#'
+#' @param dir Directory to search.
+#' @param ids Character vector of sample IDs.
+#' @param filename_pattern One or more regex patterns the names must match.
+#' @return Character vector of file paths.
+#' @noRd
+find_files_unknown_lib = function(dir, ids, filename_pattern) {
+  files = unlist(lapply(unlist(filename_pattern), function(fp)
+    list.files(dir, pattern = fp, full.names = TRUE)))
+  if (length(files) == 0) return(character())
+  idlib = sub("\\.gatk_position.*$", "", basename(files))
+  files[grepl("_", idlib) & sub("_[^_]*$", "", idlib) %in% ids]
+}
+
 #' Build the full removal plan for a set of sample IDs
 #'
 #' Builds the full removal plan for the given sample IDs: every file that
@@ -107,7 +128,8 @@ remove_sample_rows = function(file, ids, id_column = NULL) {
 #' Covers: the sample's resistance report and table in the archive, and
 #' their dated backups; per-draft-level
 #' Position_Tables/Called files (looked up via each sample's library
-#' number, since those files are named `<id>_<lib>...`); each draft
+#' number, since those files are named `<id>_<lib>...`, or by the ID alone,
+#' with a warning, if the sample isn't in `SampleID_ALL`); each draft
 #' level's 0-SNP cluster table; and the cross-run taxa summary,
 #' comparative-analysis sample list, cluster table, and sample-mutation
 #' table.
@@ -146,6 +168,13 @@ find_sample_removal_targets = function(sample_ids, config) {
     data.frame(id = character(), lib = character())
   idlibs = paste(sample_id_all$id[sample_id_all$id %in% sample_ids],
                  sample_id_all$lib[sample_id_all$id %in% sample_ids], sep = "_")
+  # Files can be left behind for samples that aren't in the list. Without this,
+  # they were skipped silently and the removal still reported success.
+  unlisted = setdiff(sample_ids, sample_id_all$id)
+  if (length(unlisted) > 0)
+    logger::log_warn(paste0(
+      "Not in ", all_ids_file, ": ", paste(unlisted, collapse = ", "),
+      ". Looking for their comparative-analysis files by sample ID only."))
 
   # Per-draft-level Position_Tables/Called files, and each level's 0-SNP
   # cluster table (a row removal, since it lists many samples).
@@ -154,16 +183,17 @@ find_sample_removal_targets = function(sample_ids, config) {
   for (level in names(draftdirs)) {
     dlevel_dir = file.path(ca_dir, draftdirs[[level]])
 
-    if (length(idlibs) > 0) {
-      for (subdir_key in c("pos_tab", "called_varaint", "called_uncovered")) {
-        subdir = if (subdir_key == "pos_tab") "Position_Tables" else "Called"
-        d = file.path(dlevel_dir, subdir)
-        if (!dir.exists(d)) next
-        found = io_find_preexist(dir = d, sampleids = idlibs, 
-                                 filename_pattern = config$filename_patterns[[subdir_key]],
+    for (subdir_key in c("pos_tab", "called_varaint", "called_uncovered")) {
+      subdir = if (subdir_key == "pos_tab") "Position_Tables" else "Called"
+      d = file.path(dlevel_dir, subdir)
+      if (!dir.exists(d)) next
+      fp = config$filename_patterns[[subdir_key]]
+      if (length(idlibs) > 0) {
+        found = io_find_preexist(dir = d, sampleids = idlibs, filename_pattern = fp,
                                  check_exist = FALSE, true_path = FALSE, step_name = "Remove sample")
         files_to_delete = c(files_to_delete, unlist(found))
       }
+      files_to_delete = c(files_to_delete, find_files_unknown_lib(d, unlisted, fp))
     }
 
     zerosnp_file = file.path(dlevel_dir, "Isogenic_groups", config$filenames$cluster_file)

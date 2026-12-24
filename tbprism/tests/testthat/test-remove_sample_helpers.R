@@ -52,6 +52,47 @@ test_that("a removal plan includes the sample's report and table backups, even w
   expect_false(plan_is_empty(plan))
 })
 
+# Regression test (2026-12-24): files of a sample missing from SampleID_ALL were
+# skipped without a message.
+test_that("a removal plan finds the files of samples that aren't in SampleID_ALL", {
+  master = withr::local_tempdir()
+  ca = file.path(master, "Comparative_analysis")
+  pt = file.path(ca, "full_genome", "Position_Tables")
+  called = file.path(ca, "full_genome", "Called")
+  dir.create(pt, recursive = TRUE)
+  dir.create(called)
+  writeLines(c("S1\tL1", "S3\tL3"), file.path(ca, "SampleID_ALL"))
+  # Links to a missing target, as in Docker without the directory mounted
+  idlibs = c("S1_L1", "S1_L9", "S1b_L2", "S1b-seq1_L2", "S1b_x_L2", "XS1b_L2", "S3_L3")
+  file.symlink("/not_mounted/x", file.path(pt, paste0(idlibs, ".gatk_position_table.tab")))
+  for (type in c("variants", "uncovered"))
+    file.symlink("/not_mounted/x", file.path(called, paste0(
+      idlibs, ".gatk_position_", type, "_cf4_cr4_fr75_ph4_outmode000.tab")))
+  config = list(
+    dirs = list(master_dir = master,
+                all = list(resistance = "Resistance", kraken_summary = "Taxa_summary_all",
+                           resmut_dir = "resistance_catalog",
+                           comperative_analysis = list(topdir = "Comparative_analysis",
+                                                       draftdirs = list(full_genome = "full_genome"),
+                                                       Clusters = "Clusters"))),
+    filenames = list(resistance = "ID_resistance_report.tsv",
+                     resistance_table = "ID_resistance_table.tsv",
+                     all_sample_ids = "SampleID_ALL", cluster_file = "groups.tab",
+                     kraken_summary = list(summary_all_file = "Taxa_summary_all.tsv"),
+                     resmut_catalg = list(mutations2samples = "mutations_in_our_samples.tab")),
+    filename_patterns = list(pos_tab = "gatk_position_table.tab",
+                             called_varaint = "gatk_position_variants_.*tab$",
+                             called_uncovered = "gatk_position_uncovered_.*tab$"))
+  found = function(ids) sub("\\..*", "", basename(
+    find_sample_removal_targets(ids, config)$files_to_delete))
+
+  expect_equal(found("S1b"), rep("S1b_L2", 3))
+  # A listed sample still only gets the files of its own library number
+  expect_equal(found("S1"), rep("S1_L1", 3))
+  expect_setequal(found(c("S1", "S1b")), c("S1_L1", "S1b_L2"))
+  expect_length(found("S9"), 0)
+})
+
 restore_test_setup = function(envir = parent.frame()) {
   master = withr::local_tempdir(.local_envir = envir)
   projects = file.path(master, c("run_a", "run_b"))

@@ -827,6 +827,11 @@ without `-i`), nothing is removed and the step stops. With Docker, use the
 `tbprism-docker` function from [section 5](#5-running-with-docker), which
 passes `-i`.
 
+If a sample isn't in the comparative-analysis sample list (`SampleID_ALL`),
+the step warns about it and finds its comparative-analysis files by the
+sample ID alone, whatever their library number. Check the listed files before
+you confirm.
+
 If no record of the IDs is found, the step says so and changes nothing.
 
 ### From R
