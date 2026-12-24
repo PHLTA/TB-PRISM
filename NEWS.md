@@ -4,6 +4,11 @@
   that aren't in `SampleID_ALL`, and warns about such samples. It needed that
   list to find the files, so they were left behind without a message.
 
+* Links in the comparative-analysis directories are no longer deleted when
+  their target can't be read. In Docker, links to a directory that wasn't
+  mounted looked broken and were removed, which left samples out of later
+  comparisons. They are now kept, and reported in a warning.
+
 * Reports now show the TB-PRISM version and the date of the last pipeline
   update, instead of a git commit, author and date that always read
   `unknown` in the Docker image. Both come from `dependencies/version.yml`,

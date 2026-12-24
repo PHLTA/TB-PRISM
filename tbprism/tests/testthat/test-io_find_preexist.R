@@ -50,3 +50,35 @@ test_that("an ID with no file gets an empty entry; two IDs for one file still ab
 
   expect_equal(io_check_preexist(d, c("X_S1", "Y_S2"), "tab$", step_name = "t"), "X_S1")
 })
+
+# Regression test (2026-12-22): runs in Docker without the sequencing-run
+# directories mounted deleted valid position-table links from full_genome.
+test_that("a link with an unreadable target is left out but not deleted", {
+  d = withr::local_tempdir()
+  make_files(d, "X_S1.tab")
+  dead = file.path(d, "Y_S2.tab")
+  file.symlink(file.path(d, "not_mounted", "Y_S2.tab"), dead)
+
+  res = io_find_preexist(d, c("X_S1", "Y_S2"), "tab$", step_name = "t")
+
+  expect_equal(basename(res$X_S1), "X_S1.tab")
+  expect_length(res$Y_S2, 0)
+  expect_true(nzchar(Sys.readlink(dead)))
+})
+
+test_that("importing a file replaces an unreadable link of the same name", {
+  d = withr::local_tempdir()
+  src = file.path(d, "src.tab")
+  writeLines("new", src)
+  for (mode in c("symlink", "copy")) {
+    dest = file.path(d, paste0(mode, ".tab"))
+    file.symlink(file.path(d, "not_mounted", "old.tab"), dest)
+    io_import_files(src, d, basename(dest), mode = mode)
+    expect_equal(readLines(dest), "new")
+  }
+  # Nothing to replace it with: the old link stays
+  dest = file.path(d, "keep.tab")
+  file.symlink(file.path(d, "not_mounted", "old.tab"), dest)
+  try(suppressWarnings(io_import_files(file.path(d, "none.tab"), d, "keep.tab", mode = "symlink")), silent = TRUE)
+  expect_equal(basename(Sys.readlink(dest)), "old.tab")
+})

@@ -45,8 +45,18 @@ io_import_files = function(
   # so a failure partway through the loop only affects files not yet
   # reached, instead of leaving every not-yet-processed destination
   # missing (previous content deleted, new content never written).
+  # A destination that is a link to an unreadable target doesn't "exist", but
+  # would still block the new link. Replace it, if there is a file to replace
+  # it with.
+  remove_dead_link = function(dest, input) {
+    link = Sys.readlink(dest)
+    if (overwrite && !is.na(link) && nzchar(link) &&
+        !file.exists(dest) && file.exists(input))
+      file.remove(dest)
+  }
   if (mode == "copy") {
            for (i in seq_len(length(input_files))) {
+             remove_dead_link(destination_filenames[i], input_files[i])
              if (overwrite && file.exists(destination_filenames[i]))
                file.remove(destination_filenames[i])
              ok = file.copy(input_files[i], destination_filenames[i])
@@ -56,6 +66,7 @@ io_import_files = function(
   } else {
     if (mode == "symlink") {
       for (i in seq_len(length(input_files))) {
+        remove_dead_link(destination_filenames[i], input_files[i])
         if (file.exists(destination_filenames[i])) {
           if (normalizePath(destination_filenames[i]) ==
               normalizePath(input_files[i])) next

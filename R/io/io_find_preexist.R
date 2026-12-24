@@ -22,8 +22,9 @@
 #'   combining `trimmomatic`/`trimmomatic_nolibnum`/`trimmomatic_no_pair`).
 #' @param step_name Name of the calling pipeline step, used to label any
 #'   abort message.
-#' @param check_exist If `TRUE` (default), drop broken symlinks (removing
-#'   them) and resolve the surviving paths via [check_if_exists()].
+#' @param check_exist If `TRUE` (default), leave out symlinks whose target
+#'   can't be read (with a warning; they are not deleted) and resolve the
+#'   surviving paths via [check_if_exists()].
 #' @param true_path Passed through to [check_if_exists()]; if `TRUE`,
 #'   surviving paths are normalized with [normalizePath()].
 #' @return A named list, one element per sample ID in `sampleids`, each
@@ -42,8 +43,14 @@ io_find_preexist <- function(dir, sampleids, filename_pattern, step_name,
     log_abort(step_name = step_name,
               paste(paste(ul[duplicated(ul)], collapse = "\n"), "match more than one ID."))
 
-  if (check_exist)
-    preexist = lapply(preexist, check_if_exists, true_path = true_path)
+  if (check_exist) {
+    # Checked once for all samples, so there is one warning, not one per sample
+    readable = check_if_exists(unique(ul), true_path = FALSE)
+    preexist = lapply(preexist, function(f) {
+      f = f[f %in% readable]
+      if (length(f) > 0 && true_path) normalizePath(f) else f
+    })
+  }
   return(preexist)
 }
 
@@ -82,15 +89,12 @@ io_check_preexist <- function(dir, sampleids, filename_pattern, n=1, step_name) 
   return(names(which(sapply(preexist, length) ==n)))
 }
 
-# Dealing with broken symbolic links leading to non-existing files: drops any
-# path that doesn't actually exist on disk (removing the broken link itself),
-# and normalizes the paths that remain.
-#' Drop broken symlinks/non-existent paths and optionally normalize the survivors
+#' Drop paths that can't be read, without deleting anything
 #'
-#' Any path in `filenames` that doesn't actually exist on disk (e.g. a
-#' symlink to a deleted target) is removed from disk via [io_file_remove()]
-#' and dropped from the returned vector, so downstream code never treats a
-#' dangling reference as a real, usable file.
+#' A symlink whose target isn't visible is not necessarily stale: in Docker,
+#' every link to a directory that wasn't mounted looks broken. Such links are
+#' left on disk, dropped from the returned vector so they aren't used as
+#' files, and reported in a warning.
 #'
 #' @param filenames Character vector of candidate file paths.
 #' @param true_path If `TRUE` (default), normalize the surviving paths with
@@ -100,12 +104,18 @@ io_check_preexist <- function(dir, sampleids, filename_pattern, n=1, step_name) 
 #' @noRd
 check_if_exists = function(filenames, true_path = TRUE) {
   if (length(filenames) == 0) return(filenames)
-  broken = !file.exists(filenames)
-  if (any(broken)) {
-    io_file_remove(filenames[broken])
-    filenames = filenames[!broken]
+  unreadable = !file.exists(filenames)
+  if (any(unreadable)) {
+    bad = filenames[unreadable]
+    logger::log_warn(paste0(
+      length(bad), " file(s) in ", paste(unique(dirname(bad)), collapse = ", "),
+      " can't be read, and are treated as missing (nothing was deleted). ",
+      "If they are symbolic links, their targets were moved or deleted or, ",
+      "in Docker, are in a directory that is not mounted. First one: ",
+      bad[1], " -> ", Sys.readlink(bad[1])))
+    filenames = filenames[!unreadable]
   }
-  if (length(filenames) > 0 & true_path)
+  if (length(filenames) > 0 && true_path)
     filenames = normalizePath(filenames)
   return(filenames)
 }
