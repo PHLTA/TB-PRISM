@@ -1,5 +1,5 @@
-# In the previous step, the pipeline took the realigned GATK bam file crated by MTBseq,
-# compared it to the reference genome in resistance relevant genomic regions only,
+# In the previous step, the pipeline realigned the mapped reads around indels,
+# compared them to the reference genome in resistance relevant genomic regions only,
 # identified every mutation there (regardless of whether it's already in the
 # catalog of mutations), and annotated all of them with SNPeff.
 # The output of that step was one annotated vcf file per sample.

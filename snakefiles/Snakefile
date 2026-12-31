@@ -1,6 +1,6 @@
 import os
 dirs = [
-'bed_intersection', 'calling', 'snp_filter', 'rename_for_annotation', 'snp_bgzip', 'snp_normalization', 'snp_norm_bgzip','annotation', 'move'
+'bed_intersection', 'realign_reference', 'indel_realignment', 'calling', 'snp_filter', 'rename_for_annotation', 'snp_bgzip', 'snp_normalization', 'snp_norm_bgzip','annotation', 'move'
 ]
 for d in dirs:
     # print(f'Creating snakemake_logs/{d}')
@@ -45,9 +45,70 @@ rule bed_intersection:
         samtools view -b -h -L {params.bedfile} {input.bam} > {output}  2> {log}        
         '''
     
+# GATK needs <ref>.fai and <ref>.dict next to the reference. The bundled
+# reference has no .dict and usually can't be written next to (the Docker
+# image runs as a non-root user), so index a temporary copy of the same file.
+rule realign_reference:
+    output:
+        fasta = temp('realign_reference/ref.fasta'),
+        fai = temp('realign_reference/ref.fasta.fai'),
+        dict = temp('realign_reference/ref.dict')
+    params:
+        reference = config["ref_genome"]
+    log:
+        'snakemake_logs/realign_reference/ref.log'
+    shell:
+        '''
+        cp {params.reference} {output.fasta} 2> {log}
+        samtools faidx {output.fasta} 2>> {log}
+        samtools dict {output.fasta} -o {output.dict} 2>> {log}
+        '''
+
+# Realigns reads around indels, as MTBseq's TBrefine does. bwa aligns each
+# read on its own, so reads that end inside or near a long deletion get
+# mismatches or soft clips instead of the deletion: without this step the
+# 62 bp deletion at 1305494 (fbiC) was called as a SNP, 1305593 C>G.
+#
+# Only the reads kept by bed_intersection are realigned (about 10 s per
+# sample). TBrefine's base quality recalibration, which took most of its
+# time, is left out on purpose. The GATK options are TBrefine's own.
+rule indel_realignment:
+    input:
+        bam = '{sample}_proc.bam',
+        fasta = 'realign_reference/ref.fasta',
+        fai = 'realign_reference/ref.fasta.fai',
+        dict = 'realign_reference/ref.dict'
+    output:
+        bam = temp('{sample}_realigned.bam'),
+        bai = temp('{sample}_realigned.bai'),
+        intervals = temp('{sample}_realign.intervals')
+    params:
+        # Passed in via `snakemake --config gatk=<path>` (see
+        # io_gatk3_path()): GATK 3 is in MTBseq's conda environment.
+        gatk = config["gatk"],
+        # One job runs per core, so keep each Java small and single-threaded.
+        java_opts = '-Xmx2g -XX:ParallelGCThreads=1'
+    log:
+        'snakemake_logs/indel_realignment/{sample}.log'
+    shell:
+        # `conda run` sets JAVA_HOME to the calling environment's Java, which
+        # the launcher prefers over its own; GATK 3 needs its own Java 8.
+        '''
+        unset JAVA_HOME
+        samtools index {input.bam} 2> {log}
+        "{params.gatk}" {params.java_opts} --analysis_type RealignerTargetCreator \
+            --reference_sequence {input.fasta} --input_file {input.bam} \
+            --downsample_to_coverage 10000 --out {output.intervals} >> {log} 2>&1
+        "{params.gatk}" {params.java_opts} --analysis_type IndelRealigner \
+            --reference_sequence {input.fasta} --input_file {input.bam} \
+            --defaultBaseQualities 12 --targetIntervals {output.intervals} \
+            --noOriginalAlignmentTags --out {output.bam} >> {log} 2>&1
+        rm -rf {input.bam} {input.bam}.bai 2>> {log}
+        '''
+
 rule calling:
     input:
-        file = '{sample}_proc.bam'
+        file = '{sample}_realigned.bam'
     output:
         '{sample}_raw.vcf'
     params:
@@ -63,7 +124,7 @@ rule calling:
         samtools index {input}  2> {log}
         freebayes -f {params.reference} {input.file} > {output}  2>> {log}
         # freebayes -f {params.reference} -p 50 --pooled-discrete  {input.file} > {output}  2>> {log}
-        rm -rf {input.file}  2>> {log}
+        rm -rf {input.file}.bai  2>> {log}
         '''
 
 rule snp_filter:

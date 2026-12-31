@@ -1,6 +1,6 @@
 
-# In the previous step, the pipeline took the realigned GATK bam file crated by MTBseq,
-# compared it to the reference genome in resistance relevant genomic regions only,
+# In the previous step, the pipeline realigned the mapped reads around indels,
+# compared them to the reference genome in resistance relevant genomic regions only,
 # and identified mutations in resistance relevant genomic regions.
 # The output of that step was an annotated vcf files.
 

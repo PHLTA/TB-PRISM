@@ -1,5 +1,13 @@
 # tbprism (development version)
 
+* The resistance step now realigns reads around indels before calling
+  variants (GATK 3 `RealignerTargetCreator` and `IndelRealigner`), for the
+  reads in the resistance regions only. Without it, the 62 bp deletion at
+  1305494 (*fbiC* Ala855fs) was called as a SNP, 1305593 C>G. Base quality
+  recalibration is still not done. Reports of samples with such a deletion
+  can change when they are run again. The step now needs MTBseq's conda
+  environment, which includes GATK 3.
+
 * Reports now show the TB-PRISM version and the date of the last pipeline
   update, instead of a git commit, author and date that always read
   `unknown` in the Docker image. Both come from `dependencies/version.yml`,
