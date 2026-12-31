@@ -16,6 +16,7 @@ the `Dockerfile` since 2026-11-18).
 | MTBseq | same | `cluster_detection` | `TBjoin`, `TBamend`, `TBgroups` (SNP-distance clustering) | Yes |
 | Snakemake | 8.11.3 | `resistance` | Runs the variant-calling workflow | Yes (`envs/snakemake.yml`, `envs/tbprism-tools.yml`) |
 | samtools | 1.24 (base env) | `resistance` (Snakefile) | Restricts the BAM to resistance regions, then indexes it | Yes (`Dockerfile`) |
+| GATK | 3.8 (in the `bioconda` env, via MTBseq) | `resistance` (Snakefile) | Realigns reads around indels before variant calling | Through MTBseq's environment |
 | freebayes | 1.3.10 | `resistance` (Snakefile) | Variant calling | Yes (`Dockerfile`) |
 | bcftools | 1.24 | `resistance` (Snakefile) | `filter` (QUAL, AO, strand bias) and `norm` | Yes (`Dockerfile`) |
 | htslib (`bgzip`, `tabix`) | 1.24 | `resistance` (Snakefile) | Compresses and indexes the VCFs | Yes (`Dockerfile`) |
@@ -27,8 +28,11 @@ the `Dockerfile` since 2026-11-18).
 
 - **Mapping is not done by MTBseq.** `step_map` runs bwa, `samtools sort` and
   `samtools rmdup` itself (`io_run_bwa_dedup()`) and writes `*.gatk.bam`
-  directly. The GATK 3.8 and Picard 3.0.0 that sit in MTBseq's environment are
-  not run, and neither are MTBseq's own `TBbwa` and `TBrefine`.
+  directly. MTBseq's own `TBbwa` and `TBrefine` are not run, so despite its
+  name this file has not been through GATK. GATK 3.8 is only run later, by the
+  resistance Snakefile's `indel_realignment` rule, on the reads in the
+  resistance regions; base qualities are not recalibrated. Picard 3.0.0, also
+  in MTBseq's environment, is not run.
 - **Two samtools and two bwa in the image.** `map` uses samtools 1.6 and bwa
   0.7.17 inside MTBseq's environment (MTBseq needs them); the resistance
   Snakefile uses samtools 1.24 from the base environment. The base

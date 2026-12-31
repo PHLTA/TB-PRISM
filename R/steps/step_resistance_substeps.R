@@ -74,6 +74,7 @@ get_resistance_variant_files = function(project_dir, config, metadata,
 
     }
     io_run_snakemake(env = config$conda_env$snakemake,
+                     mtbseq_env = config$conda_env$mtbseq,
                      snakefile = snakemakefile,
                      nc = config$parameters$nc,
                      ref_genome = normalizePath(

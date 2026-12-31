@@ -806,9 +806,9 @@ grade-1 rifampicin-resistance variant. No other mutations are introduced,
 so the expected result is fully deterministic — exactly one variant, at
 exactly that position, graded as conferring rifampicin resistance.
 
-This doesn't require a Kraken2 database, MTBseq, or an already-configured
-`master_dir` — it's fully self-contained, and exercises the
-resistance-calling toolchain specifically (bwa, samtools, freebayes,
+This doesn't require a Kraken2 database or an already-configured
+`master_dir`, and exercises the resistance-calling toolchain specifically
+(bwa, samtools, GATK 3 from MTBseq's `bioconda` environment, freebayes,
 bcftools, snpeff, Snakemake, and the WHO-catalogue matching in R), which is
 most of what a fresh install actually needs to get right:
 
