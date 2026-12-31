@@ -335,47 +335,40 @@ ignore_761152 = function(mut_table, freq_cutoff = 0.3) {
   return(mut_table[!x, ])
 }
 
-#' Correct the reported frequency of the fbiC Ala855fs deletion
+#' Drop the fbiC Ala855fs deletion
 #'
-#' A 62-base deletion sometimes appears inside a repeat region near the 3'
-#' end of fbiC. The deletion itself is real, but reads that appear to
-#' "lack" it are usually reads that simply don't cover the whole repeat
-#' region, not reads genuinely showing the reference allele - i.e. the
-#' *absence* of the deletion in some reads is the artefact, not its
-#' presence. When the reported frequency is above `freq_cutoff`, this treats
-#' it as effectively fixed: coverage is recomputed as `COV * FREQ` (the reads
-#' that show the deletion) and frequency is set to `1`.
+#' fbiC ends inside a tandem repeat of 62 bp units. A deletion of one unit (or
+#' two) at 1305494 is annotated, also by the WHO catalog, as the frameshift
+#' Ala855fs. But the next unit takes the place of the deleted one, so the
+#' coding sequence, stop codon included, stays exactly the same. It has no
+#' effect on the protein and is not reported, at any frequency.
 #'
-#' @param mut_table A mutation table.
-#' @param freq_cutoff Frequency threshold above which the correction is
-#'   applied (default `0.05`).
-#' @return `mut_table` with `COV`/`FREQ` corrected for the matching row, if
-#'   present and above the cutoff.
+#' Only these two deletions are dropped. Others nearby do change the gene,
+#' e.g. the 62 bp one at 1305491, which the WHO catalog lists as fbiC_LoF.
+#'
+#' @param mut_table A mutation table with one allele per row.
+#' @return `mut_table` without the matching rows.
 #' @noRd
-correct_fbiC_Ala855fs_freq = function(mut_table, freq_cutoff = 0.05) {
+ignore_fbiC_Ala855fs = function(mut_table) {
   mut_table = mut_table_uniform_names(mut_table)
-  x = mut_table$POS == 1305494 & nchar(mut_table$REF) == 63 & mut_table$ALT == "C"
-  x = which(x & as.numeric(mut_table$FREQ) > freq_cutoff)
-  if (length(x) > 0) {
-    # round(): a read count, which floating point can leave as 7.000000000000001
-    mut_table$COV[x] = round(mut_table$COV[x] * as.numeric(mut_table$FREQ[x]))
-    mut_table$FREQ[x] = 1
-  }
-  return(mut_table)
+  x = mut_table$POS == 1305494 & mut_table$ALT == "C"
+  # REF is the base before the deletion plus the deleted bases
+  x = x & nchar(mut_table$REF) %in% c(63, 125)
+  return(mut_table[!x, ])
 }
 
-#' Apply the rules for known sequencing artefacts to a mutation table
+#' Drop calls that should not be reported from a mutation table
 #'
-#' Runs [ignore_761152()] and [correct_fbiC_Ala855fs_freq()]. Needs one
+#' Runs [ignore_761152()] and [ignore_fbiC_Ala855fs()]. Needs one
 #' allele per row, so multi-allele rows must be split first. Applying it
 #' twice gives the same result as applying it once.
 #'
 #' @param mut_table A mutation table with one allele per row.
-#' @return `mut_table` with artefact calls dropped or corrected.
+#' @return `mut_table` without these calls.
 #' @noRd
 apply_artefact_rules = function(mut_table) {
   mut_table = ignore_761152(mut_table)
-  correct_fbiC_Ala855fs_freq(mut_table)
+  ignore_fbiC_Ala855fs(mut_table)
 }
 
 
