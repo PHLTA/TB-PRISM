@@ -14,10 +14,13 @@
   `unknown` in the Docker image. Both come from `dependencies/version.yml`,
   which a GitHub workflow rewrites on every merge to main.
 
-* The rules for two known sequencing artefacts now also apply to mutations
-  that are already in the mutation catalog, which used to skip them. The
-  fbiC Ala855fs deletion at 1305494 is in the WHO catalog, so its frequency
-  was never corrected; it is now reported as 1 when above 0.05. A
+* The fbiC Ala855fs deletion at 1305494 is no longer reported. It removes
+  one or two units of a 62 bp repeat at the end of the gene, and the next
+  unit takes their place, so the coding sequence does not change. Until now
+  it was reported as a frameshift.
+
+* The rules for calls that should not be reported now also apply to mutations
+  that are already in the mutation catalog, which used to skip them. A
   rpoB 761152 T>A call below 0.3 is now dropped even if an earlier sample
   added this mutation to the local catalog, and also when the site has
   another allele.

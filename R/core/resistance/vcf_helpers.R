@@ -97,8 +97,7 @@ correct_vcfinfo = function(vcfinfo,
   vcfinfo = vcfinfo[!duplicated(x), ]
 
   # Last: the rules match single alleles, so a multi-allele row must be split
-  # first, and the fbiC rule changes COV, which check_cov_freq() would report
-  # as an inconsistency with any other call overlapping the deletion.
+  # first.
   vcfinfo = apply_artefact_rules(vcfinfo)
   return(vcfinfo)
 }

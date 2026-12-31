@@ -1,4 +1,4 @@
-# The artefact rules used to run only on mutations missing from the catalog,
+# The rules used to run only on mutations missing from the catalog,
 # so they never reached the fbiC deletion (in the WHO catalog), nor
 # 761152 T>A once a sample had added it to the local catalog.
 
@@ -36,23 +36,32 @@ test_that("only the low-frequency T>A allele of a multi-allele site is dropped",
   expect_equal(as.numeric(res$FREQ), 0.6)
 })
 
-test_that("the catalogued fbiC deletion is reported as fixed above 0.05", {
-  res = find_mut(calls(1305494, fbiC_ref, "C", 100, 0.07))
-  expect_equal(res$ID, "WHO_38470")
-  expect_identical(c(res$COV, res$FREQ), c(7, 1))
-
-  res = find_mut(calls(1305494, fbiC_ref, "C", 100, 0.05))
-  expect_equal(c(res$COV, res$FREQ), c(100, 0.05))
+test_that("the fbiC Ala855fs deletion is dropped at any frequency", {
+  other = calls(1305500, "A", "G", 100, 0.5)
+  for (freq in c(0.03, 0.7, 1)) {
+    v = rbind(calls(1305494, fbiC_ref, "C", 100, freq), other)
+    expect_equal(find_mut(v)$ID, "OUR_3")
+    # Same when it is not in the catalog
+    expect_equal(find_mut(v, catalog[-3, ])$ID, "OUR_3")
+  }
+  # Two repeat units, the other form WHO lists as Ala855fs
+  two_units = paste0(fbiC_ref, substring(fbiC_ref, 2))
+  v = rbind(calls(1305494, two_units, "C", 100, 1), other)
+  expect_equal(find_mut(v, catalog[-3, ])$ID, "OUR_3")
 })
 
-test_that("a call overlapping the fbiC deletion does not stop the run", {
-  v = calls(c(1305494, 1305500), c(fbiC_ref, "A"), c("C", "G"), 100, c(0.5, 0.2))
-  res = find_mut(v, catalog)
-  expect_setequal(res$ID, c("WHO_38470", "OUR_3"))
-  # Neither in the catalog: both go through correct_vcfinfo()
-  res = correct_vcfinfo(v, h37rv = NULL)
-  expect_equal(res$FREQ[res$POS == 1305494], 1)
-  expect_equal(res$FREQ[res$POS == 1305500], 0.2)
+test_that("only the fbiC allele of a multi-allele site is dropped", {
+  v = calls(1305494, fbiC_ref, paste0("C,T", substring(fbiC_ref, 2)), 100, "0.6,0.4")
+  mcatalog = rbind(catalog, data.frame(POS = 1305494, REF = "C", ALT = "T", ID = "OUR_4"))
+  expect_equal(find_mut(v, mcatalog)$ID, "OUR_4")
+})
+
+test_that("other fbiC deletions near Ala855 are kept", {
+  # 62 bp at 1305491 changes the end of the gene (WHO: fbiC_LoF)
+  lof_ref = paste0("CGC", substr(fbiC_ref, 1, 60))
+  v = calls(c(1305491, 1305494), c(lof_ref, substr(fbiC_ref, 1, 62)), "C", 100, 1)
+  mcatalog = data.frame(POS = v$POS, REF = v$REF, ALT = v$ALT, ID = c("WHO_38465", "OUR_5"))
+  expect_equal(find_mut(v, mcatalog)$ID, c("WHO_38465", "OUR_5"))
 })
 
 test_that("an annotated vcf whose only call is dropped gives NULL, not an error", {
